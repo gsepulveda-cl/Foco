@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Foco" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101616</item>
+        <item name="android:colorAccent">#BCF67C</item>
+        <item name="android:statusBarColor">#101616</item>
+        <item name="android:navigationBarColor">#101616</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

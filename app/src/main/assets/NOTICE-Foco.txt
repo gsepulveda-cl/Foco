@@ -1,0 +1,12 @@
+Foco uses these components for on-device speech recognition.
+
+Vosk Android 0.3.75 and vosk-model-small-es-0.42
+Copyright Alpha Cephei Inc. and contributors
+Apache License, Version 2.0. See Apache-2.0.txt.
+https://github.com/alphacep/vosk-api
+https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip
+
+JNA 5.18.1
+Copyright JNA authors and contributors
+Used under the Apache License, Version 2.0. See Apache-2.0.txt.
+https://github.com/java-native-access/jna

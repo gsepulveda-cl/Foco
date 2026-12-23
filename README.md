@@ -1,5 +1,9 @@
 # Foco 1.7 para Android
 
+[Descargar Foco 1.7 para Android (APK)](https://github.com/gsepulveda-cl/Foco/releases/download/v1.7/Foco-1.7.apk)
+
+[Capturas de pantalla](Capturas/)
+
 Foco fotografía un cuestionario en un monitor y envía los JPEG directamente a la API de OpenAI. Funciona desde Android 8. No hace OCR local ni necesita un servidor en el PC.
 
 ## Preparación

@@ -6,6 +6,14 @@
 
 Foco fotografía un cuestionario en un monitor y envía los JPEG directamente a la API de OpenAI. Funciona desde Android 8. No hace OCR local ni necesita un servidor en el PC.
 
+## Cambios en Foco 1.7
+
+El límite aumenta de 30 a 60 fotos por sesión y de 20 a 200 MB por lote. Las fotos se guardan temporalmente en almacenamiento privado, en lugar de memoria RAM, y se eliminan al iniciar otra lectura o cerrar la sesión.
+
+La cámara captura directamente con prioridad de calidad y resolución objetivo de 3264 × 2448 píxeles, según el teléfono. El JPEG original se envía sin reducción ni recompresión y esta opción viene activada por defecto. Se incorpora enfoque automático en zonas de detalle y enfoque al tocar, comprobación de nitidez, reintento automático ante desenfoque y ampliación con dos dedos o doble toque.
+
+Es una versión de prueba que aún no está terminada. La comprobación del enfoque con un teléfono físico sigue pendiente.
+
 ## Preparación
 
 1. Instala **Foco-1.7.apk** sobre la versión anterior y concede acceso a la cámara. Para que el visor gire, activa la rotación automática de Android.

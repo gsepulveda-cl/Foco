@@ -27,6 +27,10 @@ public final class MainActivity extends ComponentActivity {
     private SharedPreferences prefs;
     private Session session;
     private Reader reader;
+    private boolean taking;
+    private int shotId,rejections;
+    private long retryAfter;
+    private void invalidateShot(){shotId++;taking=false;retryAfter=0;rejections=0;}
     private TextView status,count,keyButton,countdown,initial;
     private TextView endButton;
     private ImageButton pauseButton,shutter;
@@ -46,6 +50,7 @@ public final class MainActivity extends ComponentActivity {
     private long lastShot;
     private boolean seenStable;
     private int delay(){return prefs.getInt("finishSeconds",15);}
+    private boolean original(){return prefs.getBoolean("originalJpeg",true);}
     private boolean auto(){return prefs.getBoolean("auto",true);}
     private boolean jump(){return prefs.getBoolean("jump",true);}
     private ApiOptions options(){return ApiOptions.read(prefs);}
@@ -185,17 +190,18 @@ public final class MainActivity extends ComponentActivity {
         if(session.screen==SCAN && reader==null && checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED)scan();
     }
     @Override protected void onPause(){
-        foreground=false;session.initialLast=-1;stopVoice();
+        invalidateShot();foreground=false;session.initialLast=-1;stopVoice();
         session.confirmation.pause(SystemClock.elapsedRealtime());handler.removeCallbacks(tick);
         super.onPause();
     }
     @Override protected void onDestroy(){handler.removeCallbacks(tick);stopCamera();super.onDestroy();}
     private void stopCamera(){stopVoice();releasePreview();}
     private void releasePreview(){
+        invalidateShot();
         if(reader!=null)reader.stop();reader=null;
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
-    private void resetMotion(){spoken=0;motion.reset();lastShot=0;firstMotion=0;stableIndex=-1;focus.reset();waiting=false;seenStable=false;}
+    private void resetMotion(){invalidateShot();spoken=0;motion.reset();lastShot=0;firstMotion=0;stableIndex=-1;focus.reset();waiting=false;seenStable=false;}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     private void scan(){
         stopCamera();resetMotion();
@@ -207,7 +213,7 @@ public final class MainActivity extends ComponentActivity {
         if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED){
             PreviewView view=new PreviewView(this);
             view.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
-            view.setScaleType(prefs.getBoolean("fullSensor",true)?PreviewView.ScaleType.FIT_CENTER:PreviewView.ScaleType.FILL_CENTER);
+            view.setScaleType((original()||prefs.getBoolean("fullSensor",true))?PreviewView.ScaleType.FIT_CENTER:PreviewView.ScaleType.FILL_CENTER);
             finder.addView(view,new FrameLayout.LayoutParams(FULL,FULL));
             reader=new Reader(this,view);
         }else{
@@ -257,7 +263,7 @@ public final class MainActivity extends ComponentActivity {
         add(dock,endButton,dp(156),dp(60),0,auto()?16:10);
         finder.addView(dock,new FrameLayout.LayoutParams(FULL,WRAP,Gravity.BOTTOM));
         refresh();showCaptureState();
-        if(reader!=null)reader.start(prefs.getBoolean("wide",true));
+        if(reader!=null)reader.start(prefs.getBoolean("wide",false),original());
     }
     void lenses(float min,boolean selected){wideRatio=min;}
     void unavailableWide(){
@@ -333,6 +339,10 @@ public final class MainActivity extends ComponentActivity {
         requestShot(action);
     }
     private void requestShot(int question){
+        if(taking){
+            if(!waiting&&question>0){spoken=question;waiting=true;status.setText("Guardando pregunta "+question+"…");}
+            return;
+        }
         if(!waiting){
             spoken=question;waiting=true;focus.reset();lastShot=0;
         }
@@ -348,13 +358,14 @@ public final class MainActivity extends ComponentActivity {
         });
     }
     void refocus(){
-        if(session.screen==SCAN&&foreground&&!session.paused){
+        if(session.screen==SCAN&&foreground&&!session.paused&&!taking){
+            retryAfter=0;status.setText("Enfocando la zona elegida…");
             focus.reset();prepareFocus(SystemClock.elapsedRealtime());
         }
     }
     void voiceSend(){
         if(!foreground||modal||!enabled("voiceSend")||session.busy())return;
-        if(session.screen==SCAN&&waiting){toast("Espera a que termine la captura.");return;}
+        if(session.screen==SCAN&&(waiting||taking)){toast("Espera a que termine la captura.");return;}
         if(session.screen==CONFIRM){confirmNow();return;}
         if(session.screen!=SCAN||session.paused)return;
         if(session.album.size()==0){toast("Aún no hay fotos.");return;}
@@ -369,7 +380,7 @@ public final class MainActivity extends ComponentActivity {
     }
     void failure(String reason){if(session.screen==SCAN&&!session.paused)status.setText(reason);}
     void frame(Motion.Pattern pattern,long now,java.util.function.BooleanSupplier sharp,java.util.function.Supplier<byte[]> photo){
-        if(session.screen!=SCAN||!foreground||modal||session.paused)return;
+        if(session.screen!=SCAN||!foreground||modal||session.paused||taking||now<retryAfter)return;
         long still=motion.stableMillis(pattern,now);
         boolean manual=!auto();
         if(still==0){
@@ -408,11 +419,17 @@ public final class MainActivity extends ComponentActivity {
                 status.setText(focusMessage());return;
             }
             if(still<1050){status.setText("Estabilizando…");return;}
+            if(reader!=null&&photo==null&&(waiting||match<0)){
+                // A voice number can follow an automatic shot of the same page. Refresh its JPEG.
+                takeStill(pattern,question,force?-1:match);
+                return;
+            }
             if(force||match<0){
+                if(photo==null)return;
                 byte[] bytes=photo.get();
                 if(bytes==null){failure("Falló la foto. Vuelve a encuadrar.");return;}
                 if(!session.album.add(bytes,pattern)){
-                    toast("Límite de 30 fotos o 20 MB. La última toma no se añadió.");
+                    toast(session.album.problem);
                     review();return;
                 }
                 refresh();
@@ -438,9 +455,37 @@ public final class MainActivity extends ComponentActivity {
             status.setText((jump()&&!session.key.isEmpty()?"Confirmar":"Revisar")+" en "+remaining+" s · Sin avance");
         }else finishCapture();
     }
+    private void takeStill(Motion.Pattern pattern,int question,int replace){
+        final int ticket=++shotId;
+        taking=true;status.setText("Mantén la página quieta…");
+        reader.take(session.album,(file,error)->{
+            if(ticket!=shotId||session.screen!=SCAN||!foreground||session.paused){
+                session.album.cancel(file);return;
+            }
+            taking=false;
+            long now=SystemClock.elapsedRealtime();
+            if(file==null){
+                focus.reset();motion.reset();seenStable=false;lastShot=0;
+                rejections++;retryAfter=now+1150;
+                String hint=rejections<2?"Foto borrosa · Reenfocando…":"Toca el texto para enfocar";
+                status.setText(error==null?hint:error);
+                if(error!=null&&rejections==2)toast(error);
+                return;
+            }
+            if(!session.album.commit(file,pattern,replace)){
+                toast(session.album.problem);review();return;
+            }
+            int current=replace>=0?replace:session.album.size()-1;
+            int label=question>0?question:spoken;
+            if(label>0)session.album.label(current,label);
+            rejections=0;waiting=false;spoken=0;refresh();
+            stableIndex=current;seenStable=true;firstMotion=0;lastShot=now;
+            status.setText("Foto guardada");
+        });
+    }
     void finishCapture(){
         if(session.screen!=SCAN||session.album.size()==0)return;
-        if(waiting){toast("Espera a que la foto esté nítida o pausa la captura.");return;}
+        if(waiting||taking){toast("Espera a que la foto esté nítida o pausa la captura.");return;}
         if(jump()&&!session.key.isEmpty()&&session.submitted!=session.album.revision
             &&session.confirmation.start(session.album.revision)){
             session.screen=CONFIRM;drawConfirmation();
@@ -667,11 +712,21 @@ public final class MainActivity extends ComponentActivity {
         boolean canWide=wideRatio<1f;
         String lens=wideRatio<0?"Usar gran angular si está disponible":canWide?
             String.format(java.util.Locale.forLanguageTag("es"),"Gran angular · %.1f×",wideRatio):"Solo cámara principal · 1×";
-        toggle(capture,lens,"wide",canWide&&prefs.getBoolean("wide",true),canWide);
-        toggle(capture,"Mostrar el encuadre completo","fullSensor",prefs.getBoolean("fullSensor",true),true);
+        toggle(capture,lens,"wide",canWide&&prefs.getBoolean("wide",false),canWide);
+        toggle(capture,"Enviar foto original","originalJpeg",original(),true);
+        var originalSwitch=(Switch)capture.getChildAt(capture.getChildCount()-1);
+        toggle(capture,"Mostrar el encuadre completo","fullSensor",original()||prefs.getBoolean("fullSensor",true),!original());
+        var framing=(Switch)capture.getChildAt(capture.getChildCount()-1);
+        framing.setOnCheckedChangeListener((v,on)->{if(!original())prefs.edit().putBoolean("fullSensor",on).apply();});
+        originalSwitch.setOnCheckedChangeListener((v,on)->{
+            prefs.edit().putBoolean("originalJpeg",on).apply();
+            framing.setEnabled(!on);framing.setTextColor(on?SOFT:WHITE);
+            framing.setChecked(on||prefs.getBoolean("fullSensor",true));
+        });
+        hint(body,"La foto original conserva todo el encuadre y los metadatos del JPEG de cámara. Este ajuste se aplica a las próximas fotos.");
         var target=setting(capture,targetLabel(),this::targetDialog);
         target.setTextSize(15);
-        hint(body,"Foco espera una imagen estable y nítida. Si no enfoca, mantén el teléfono quieto o cambia la distancia. Deja algo de solapamiento entre fotos. Toca el contador para revisar. Pausa y reanuda con el botón redondo. Finalizar abre la confirmación o la revisión.");
+        hint(body,"Para leer texto pequeño, prueba la cámara principal. Toca las letras en el visor para enfocar esa zona. Deja algo de solapamiento entre fotos. Toca el contador para revisar. Pausa y reanuda con el botón redondo. Finalizar abre la confirmación o la revisión.");
         var docs=section(body,"MATERIAL DE CONSULTA");
         setting(docs,"Fuentes en OpenAI · "+Cloud.ids(prefs).size(),this::sources);
         toggle(docs,"Adjuntar fuentes a los envíos","useCloud",prefs.getBoolean("useCloud",true),true);
@@ -835,38 +890,56 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
+    private static final java.util.concurrent.ExecutorService thumbnails=java.util.concurrent.Executors.newFixedThreadPool(2);
     private ImageView preview(int index,int top,int bottom,boolean thumb){
-        byte[] jpeg=session.album.get(index);
-        BitmapFactory.Options decode=new BitmapFactory.Options();
-        decode.inJustDecodeBounds=true;BitmapFactory.decodeByteArray(jpeg,0,jpeg.length,decode);
-        int limit=thumb?410:1900;
-        decode.inSampleSize=1;
-        while(Math.max(decode.outWidth,decode.outHeight)/decode.inSampleSize>limit)decode.inSampleSize*=2;
-        decode.inJustDecodeBounds=false;
-        Bitmap original=BitmapFactory.decodeByteArray(jpeg,0,jpeg.length,decode);
+        int angle=Album.rotation(session.album.get(index));
+        String jpeg=session.album.get(index).getAbsolutePath();
         var view=new ImageView(this);
         view.setContentDescription("Foto "+(index+1));
         view.setAdjustViewBounds(true);view.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        if(original!=null){
+        view.setMinimumHeight(dp(90));
+        var ref=new java.lang.ref.WeakReference<ImageView>(view);
+        int limit=thumb?480:900;
+        view.post(()->thumbnails.execute(()->{
+            if(ref.get()==null)return;
+            BitmapFactory.Options decode=new BitmapFactory.Options();
+            decode.inJustDecodeBounds=true;BitmapFactory.decodeFile(jpeg,decode);
+            decode.inSampleSize=1;
+            while(Math.max(decode.outWidth,decode.outHeight)/decode.inSampleSize>limit)decode.inSampleSize*=2;
+            decode.inJustDecodeBounds=false;
+            Bitmap original=ZoomPhoto.orient(BitmapFactory.decodeFile(jpeg,decode),angle);
+            if(original==null)return;
             int y=Math.max(0,top-20)*original.getHeight()/1000;
             int end=Math.min(1000,bottom+20)*original.getHeight()/1000;
             var part=Bitmap.createBitmap(original,0,y,original.getWidth(),Math.max(1,end-y));
             if(original!=part)original.recycle();
-            view.setImageBitmap(part);
-        }
+            new Handler(Looper.getMainLooper()).post(()->{
+                var target=ref.get();
+                if(target!=null&&target.isAttachedToWindow())target.setImageBitmap(part);
+                else part.recycle();
+            });
+        }));
         return view;
     }
     private void showPhoto(int index){
-        var image=preview(index,0,1000,false);
-        new AlertDialog.Builder(this).setTitle("Foto "+(index+1)).setView(image)
-            .setPositiveButton("Cerrar",null).show();
+        var viewer=new android.app.Dialog(this,android.R.style.Theme_Material_NoActionBar_Fullscreen);
+        var frame=new FrameLayout(this);frame.setBackgroundColor(Color.BLACK);
+        var picture=new ZoomPhoto(this,session.album.get(index));
+        frame.addView(picture,new FrameLayout.LayoutParams(FULL,FULL));
+        var head=box(true);head.setPadding(dp(14),dp(12),dp(14),dp(12));
+        add(head,icon(R.drawable.back,"Cerrar",viewer::dismiss),dp(46),dp(46),0,0);
+        var title=label("Foto "+(index+1)+" · "+picture.dimensions,14,WHITE,true);
+        title.setPadding(dp(13),dp(9),dp(13),dp(9));title.setBackground(shape(0xdd101918,18));
+        add(head,title,WRAP,WRAP,0,8);
+        frame.addView(head,new FrameLayout.LayoutParams(FULL,WRAP,Gravity.TOP));
+        viewer.setContentView(frame);viewer.setOnDismissListener(d->picture.release());viewer.show();
     }
     private void showQuestion(OpenAi.Answer answer){
         if(answer.first()==0||answer.last()>session.album.size())return;
         var list=box(false);var scroll=new ScrollView(this);scroll.addView(list);
         for(int i=answer.first();i<=answer.last();i++){
             final int index=i-1;
-            var picture=preview(index,i==answer.first()?answer.top():0,i==answer.last()?answer.bottom():1000,true);
+            var picture=preview(index,i==answer.first()?answer.top():0,i==answer.last()?answer.bottom():1000,false);
             picture.setOnClickListener(v->showPhoto(index));
             add(list,picture,FULL,WRAP,0,6);
         }
@@ -896,7 +969,7 @@ public final class MainActivity extends ComponentActivity {
         }
         stopCamera();session.screen=REVIEW;canvas();
         heading("Fotos · "+session.album.size(),this::back,true);
-        String note="Toca una foto para ampliarla y su encabezado para corregir el número de pregunta.";
+        String note="Toca la foto y amplía con dos dedos o un doble toque. Toca el encabezado para corregir el número.";
         if(!session.files().isEmpty()||!topic().isEmpty())note+=" Se incluirán tus fuentes.";
         row(label(note,14,SOFT,false),12);
         var body=scrolling();

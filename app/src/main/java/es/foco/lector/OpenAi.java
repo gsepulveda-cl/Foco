@@ -69,11 +69,19 @@ final class OpenAi {
             .put("text",new JSONObject().put("format",format));
     }
     // Stream each JPEG separately so a long scroll never requires a second copy of the entire album.
-    static RequestBody body(String context,ApiOptions options,List<byte[]> photos,String conversation,List<String> files,String numbering)throws JSONException{
+    static RequestBody body(String context,ApiOptions options,List<File> photos,String conversation,List<String> files,String numbering)throws JSONException{
         if(photos.isEmpty())throw new IllegalArgumentException("Se requiere una foto");
         String json=config(options,photos.size()).put("conversation",conversation).toString();
         String prefix=json.substring(0,json.length()-1)+",\"input\":[{\"role\":\"user\",\"content\":[";
         StringBuilder attached=new StringBuilder();
+        StringBuilder rotation=new StringBuilder();
+        for(int i=0;i<photos.size();i++){
+            int angle=Album.rotation(photos.get(i));
+            if(angle!=0)rotation.append("Foto ").append(i+1).append(": ").append(angle).append("°. ");
+        }
+        if(rotation.length()>0)attached.append(",").append(new JSONObject().put("type","input_text")
+            .put("text","Si el JPEG aparece girado, estos son los giros horarios para verlo en posición de lectura. "+
+                rotation+"Devuelve las posiciones verticales según la imagen ya derecha."));
         if(!numbering.isEmpty())attached.append(",").append(new JSONObject().put("type","input_text")
             .put("text","Referencias de este lote indicadas por el usuario. "+numbering+
                 "Usa estos números para identificar las preguntas principales, incluso sin número legible. "+
@@ -91,9 +99,19 @@ final class OpenAi {
                 for(int i=0;i<photos.size();i++){
                     if(i!=0)sink.writeUtf8(",");
                     sink.writeUtf8("{\"type\":\"input_image\",\"detail\":\"high\",\"image_url\":\"data:image/jpeg;base64,");
-                    byte[] bytes=photos.get(i);
-                    for(int off=0;off<bytes.length;off+=49152){
-                        sink.write(android.util.Base64.encode(bytes,off,Math.min(49152,bytes.length-off),android.util.Base64.NO_WRAP));
+                    try(java.io.InputStream in=new java.io.BufferedInputStream(new java.io.FileInputStream(photos.get(i)))){
+                        byte[] bytes=new byte[49152];
+                        for(;;){
+                            int n=0;
+                            while(n<bytes.length){
+                                int read=in.read(bytes,n,bytes.length-n);
+                                if(read<0)break;
+                                n+=read;
+                            }
+                            if(n==0)break;
+                            sink.write(android.util.Base64.encode(bytes,0,n,android.util.Base64.NO_WRAP));
+                            if(n<bytes.length)break;
+                        }
                     }
                     sink.writeUtf8("\"}");
                 }
@@ -101,7 +119,7 @@ final class OpenAi {
             }
         };
     }
-    static Call request(OkHttpClient client,String key,String context,ApiOptions options,List<byte[]> photos,String conversation,List<String> files,String numbering)throws JSONException{
+    static Call request(OkHttpClient client,String key,String context,ApiOptions options,List<File> photos,String conversation,List<String> files,String numbering)throws JSONException{
         return client.newCall(new Request.Builder().url(URL).header("Authorization","Bearer "+key)
             .post(body(context,options,photos,conversation,files,numbering)).build());
     }

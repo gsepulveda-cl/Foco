@@ -1,14 +1,10 @@
-# Foco 1.6 para Android
+# Foco 1.7 para Android
 
 Foco fotografía un cuestionario en un monitor y envía los JPEG directamente a la API de OpenAI. Funciona desde Android 8. No hace OCR local ni necesita un servidor en el PC.
 
-[Descargar Foco 1.6 para Android (APK)](https://github.com/gsepulveda-cl/Foco/releases/download/v1.6/Foco-1.6.apk)
-
-[Capturas de pantalla](Capturas/)
-
 ## Preparación
 
-1. Instala **Foco-1.6.apk** sobre la versión anterior y concede acceso a la cámara. Para que el visor gire, activa la rotación automática de Android.
+1. Instala **Foco-1.7.apk** sobre la versión anterior y concede acceso a la cámara. Para que el visor gire, activa la rotación automática de Android.
 2. Abre el engranaje y añade tu clave de API de OpenAI. **Guardar cifrada en este teléfono** es opcional. Si no lo marcas la clave queda solo en memoria. Con **Quitar** eliminas la copia guardada. La app no incluye ninguna clave.
 3. En **Destino** puedes pegar un ID `conv_…` o un enlace `https://api.openai.com/v1/conversations/conv_…` del proyecto de tu clave. Foco comprueba el destino antes de vincularlo. Si un vínculo falla, el destino anterior permanece configurado. Con **Nueva por examen** se crea una conversación independiente para cada nuevo envío.
 4. Elige el modelo y el razonamiento. Deja activados **Captura automática** y **Enviar tras 10 s sin confirmar** para usar la app sin tocar el teléfono. Con la clave guardada el flujo puede arrancar al abrir la app. Evita apuntar a contenido privado.
@@ -27,7 +23,7 @@ Abre **Configuración → Control por voz**. El micrófono solo se habilita al a
 - **Enviar fotos** usa «Foco, enviar» inicialmente. Con clave activa y fotos capturadas, la frase envía el lote directamente sin esperar la confirmación. También funciona durante la confirmación. Si cancelaste un envío, debes autorizarlo en la revisión.
 - Toca el texto entre comillas para editar la frase. Se admiten de 1 a 5 palabras en español que reconozca el modelo local. Las dos frases deben ser distintas. **Restablecer** recupera la frase inicial en el editor. Pulsa **Guardar** para aplicar el cambio.
 - **Capturar al decir el número** permite decir «doce» o «pregunta doce». Foco etiqueta la foto de ese encuadre o hace una toma si falta. La etiqueta aparece en la revisión y se añade como referencia para la IA junto a los JPEG. Si una pregunta ocupa varias fotos, repite el mismo número después de avanzar. Cada imagen nueva se etiqueta como parte de la misma pregunta. Foco evita duplicar un encuadre que reconoce como idéntico y pide al modelo que reúna las partes antes de dar una sola respuesta. El contador de progreso muestra el número más alto registrado. Si hay un error, toca el contador y después el encabezado de una foto para editar el número o quitarlo antes del envío.
-- **Última pregunta** comparte el número final de Configuración → Captura. Con la numeración por voz activa y un número final de 1 a 999, una pausa larga ya no finaliza la lectura. Cuando dices el número final, la app guarda la foto y espera el tiempo sin avance configurado, 15 segundos de forma predeterminada. Si faltan partes, desplaza la página y vuelve a decir el mismo número. Cada nueva parte reinicia la cuenta. Al terminar, pasa a la confirmación o revisión según tus ajustes. No exige que estén todos los números intermedios. Si lo dejas vacío, se mantiene el cierre por tiempo. Sigue vigente el límite de 30 fotos o 20 MB.
+- **Última pregunta** comparte el número final de Configuración → Captura. Con la numeración por voz activa y un número final de 1 a 999, una pausa larga ya no finaliza la lectura. Cuando dices el número final, la app guarda la foto y espera el tiempo sin avance configurado, 15 segundos de forma predeterminada. Si faltan partes, desplaza la página y vuelve a decir el mismo número. Cada nueva parte reinicia la cuenta. Al terminar, pasa a la confirmación o revisión según tus ajustes. No exige que estén todos los números intermedios. Si lo dejas vacío, se mantiene el cierre por tiempo. Sigue vigente el límite de 60 fotos o 200 MB.
 - La voz funciona localmente con Vosk. El audio se procesa en memoria y no se transmite. La pausa, el cambio de sección y el paso a segundo plano detienen la escucha. En la confirmación solo funciona el envío. Elige una frase de envío poco habitual, porque el ruido y las voces cercanas pueden provocar errores de reconocimiento y un envío tiene coste.
 
 ## Una pregunta en varias fotos
@@ -38,18 +34,26 @@ Por ejemplo, si la pregunta 10 es la última y el enunciado y las alternativas o
 2. Baja la página dejando parte de la imagen anterior a la vista y vuelve a decir «diez». Espera a que el visor indique dos partes.
 3. Si deseas comprobar la numeración, toca el contador. Verás la pregunta, la parte y el total de fragmentos en cada foto. Si prefieres el envío automático, deja la página quieta después de la última parte. Con los tiempos predeterminados, se espera 15 s sin avance y después 10 s de confirmación. Puedes adelantar el envío mediante tu frase configurada.
 
+## Foto original y ampliación
+
+**Configuración → Captura → Enviar foto original** está activado por defecto. Foco solicita una fotografía JPEG a CameraX con prioridad de calidad y resolución objetivo de 3264 × 2448. Cada teléfono negocia la resolución disponible según el objetivo y sus capacidades. La captura incluye todo el encuadre. La app conserva los bytes que entrega CameraX y envía esa foto en la consulta sin recortar, redimensionar ni recomprimir. Las rotaciones del visor y las miniaturas corresponden solo a la presentación local. Los metadatos que incluya la cámara pueden ir en el JPEG. Si desactivas la opción, Foco puede ajustar el encuadre, aplicar la orientación y volver a codificar las siguientes fotos.
+
+La cámara principal es la opción predeterminada si todavía no has elegido una lente. Si habías activado el gran angular y el texto queda pequeño, desactívalo en Captura. Toca las letras para enfocar esa zona. Durante la toma espera a que aumente el contador antes de bajar la página.
+
+Para verificar la foto toca el contador y abre la imagen. Pellizca, arrastra o toca dos veces para inspeccionar el texto. La miniatura solo sirve para encontrar la toma. Con **Enviar tras 10 s sin confirmar** desactivado puedes revisar las fotos con calma.
+
 ## Enfoque antes de guardar
 
-Después de un comando de captura, deja el móvil quieto y conserva la misma página hasta que cambie el contador o el número de pregunta. Foco solicita enfoque al objetivo si lo admite y comprueba los bordes en dos imágenes consecutivas. En cámaras sin control de enfoque utiliza la comprobación de nitidez. Si falta nitidez, reintenta sin avanzar el contador ni enviar esa toma. La pausa cancela la toma pendiente.
+Después de un comando de captura, deja el móvil quieto y conserva la misma página hasta que cambie el contador o el número de pregunta. Foco solicita enfoque al objetivo si lo admite y comprueba los bordes en dos imágenes consecutivas. Además analiza las transiciones de contraste del JPEG por zonas antes de añadirlo al lote. En cámaras sin control de enfoque utiliza la comprobación de nitidez. Si falta nitidez, reintenta sin avanzar el contador ni enviar esa toma. La pausa cancela la toma pendiente.
 
-Si se queda enfocando, ajusta la distancia al monitor, aumenta el zoom del navegador o desactiva el gran angular. Tocar el visor vuelve a solicitar enfoque en el centro. La comprobación visual es una estimación. Las imágenes con poco contraste, reflejos o muy poco texto pueden resultar difíciles de evaluar.
+Si se queda enfocando, ajusta la distancia al monitor, aumenta el zoom del navegador o desactiva el gran angular. Toca una zona con texto en el visor para elegir el punto de enfoque. La comprobación visual es una estimación. Las imágenes con poco contraste, reflejos o muy poco texto pueden resultar difíciles de evaluar.
 
 ## Captura sin botones
 
 - Apunta al monitor y espera a que el contador aumente. En **Configuración → Captura** puedes usar el gran angular si el teléfono lo ofrece, ajustar el encuadre y activar **Retardar la primera foto** de 1 a 120 segundos. El temporizador aparece solo antes de la primera toma. En modo manual comienza al pulsar el disparador.
-- Foco solicita enfoque en el centro cuando la imagen se estabiliza. También puedes tocar el visor para volver a enfocar. Algunos objetivos tienen foco fijo. Deja un poco de solapamiento al bajar y haz pausas de unos dos segundos. El contador muestra las fotos guardadas.
+- Foco busca una zona con detalle cuando la imagen se estabiliza. También puedes tocar el visor para volver a enfocar. Algunos objetivos tienen foco fijo. Deja un poco de solapamiento al bajar y haz pausas de unos dos segundos. El contador muestra las fotos guardadas.
 - La app compara luminosidad y contraste para detectar páginas repetidas o cambios. En el modo de cierre por tiempo, tras **15 s sin avance** pasa a la confirmación. Puedes ajustar el intervalo de 5 a 120 s. Una pausa larga antes del final también puede activarlo. La app no lee los números para determinar la última página.
-- El botón **✓ Finalizar** termina la secuencia antes. Toca el contador para revisar las fotos, añadir más o quitar alguna. El límite es de 30 fotos o 20 MB. En el límite se pasa a revisión.
+- El botón **✓ Finalizar** termina la secuencia antes. Toca el contador para revisar las fotos, añadir más o quitar alguna. El límite es de 60 fotos o 200 MB. En el límite se pasa a revisión.
 - Con el envío automático activo y la clave disponible, **Enviar ahora** adelanta la consulta y **No enviar** cancela el envío automático de ese lote. Si no eliges ninguna opción, al cabo de **10 segundos** se envían las fotos. Esta cuenta se pausa si la aplicación pasa a segundo plano. Sin clave o con el envío automático desactivado se abre la revisión manual.
 - Al terminar se ven solo el número y la alternativa, por ejemplo **1 · B**. Una raya indica una pregunta ausente, incompleta o sin opción identificable. La app admite varias opciones por pregunta. El modelo puede equivocarse. Toca una respuesta de la sesión activa para ver la zona estimada en las fotos. Los valores de número final y cantidad de alternativas son opcionales.
 
@@ -67,7 +71,7 @@ En el historial pulsa **Seleccionar**, marca las entradas y toca **Borrar selecc
 
 Las consultas usan la facturación de la API. Reutilizar conversaciones extensas o adjuntar documentos grandes puede incrementar el coste y alcanzar el límite de contexto. Si una solicitud se interrumpe, el servicio podría haberla procesado. Un reintento puede generar otro cargo.
 
-Los originales de las fotos están en memoria mientras dure la sesión. OpenAI recibe las fotos y conserva el contenido de las conversaciones y archivos según sus [controles de datos](https://developers.openai.com/api/docs/guides/your-data). Iniciar otra lectura no borra datos de OpenAI. Los títulos y alternativas se guardan en el almacenamiento privado de la app. Android Keystore protege la clave guardada con AES-GCM, pero la app necesita usarla en el dispositivo. Esta versión es para uso personal en un teléfono de confianza. Para distribución pública se recomienda un servidor que gestione las credenciales según la [guía de seguridad de OpenAI](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
+Las fotos se guardan temporalmente en una carpeta privada de Foco excluida de copias de seguridad. Se suben por bloques en una sola solicitud. Quitar una imagen borra su archivo. Al iniciar otra lectura o cerrar la sesión se eliminan los JPEG de esa serie. Si Android interrumpe el proceso, se limpian los archivos huérfanos al volver a abrir Foco. El historial no conserva los JPEG locales. OpenAI recibe las fotos y conserva el contenido de las conversaciones y archivos según sus [controles de datos](https://developers.openai.com/api/docs/guides/your-data). Iniciar otra lectura no borra datos de OpenAI. Los títulos y alternativas se guardan en el almacenamiento privado de la app. Android Keystore protege la clave guardada con AES-GCM, pero la app necesita usarla en el dispositivo. Esta versión es para uso personal en un teléfono de confianza. Para distribución pública se recomienda un servidor que gestione las credenciales según la [guía de seguridad de OpenAI](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
 
 ## Pruebas y compilación
 

@@ -47,6 +47,9 @@ final class CheckApi {
         }
         bmp.recycle();gray.rewind();
         check(Sharpness.clear(gray,1200,1,1200,1600,0,0),"sharp JPEG text");
+        check(Still.normalize(image,90,0)!=null,"sharp full image");
+        check(Still.verify(image),"actual JPEG verification");
+        check(Still.prepare(image,90,0,true)==image,"preserve exact camera bytes");
         // A separable box blur on the same text tests the real luma check.
         byte[] temp=new byte[1200*1600],soft=new byte[temp.length];
         for(int row=0;row<1600;row++){
@@ -66,6 +69,7 @@ final class CheckApi {
             }
         }
         check(!Sharpness.clear(java.nio.ByteBuffer.wrap(soft),1200,1,1200,1600,0,0),"defocused JPEG rejected");
+        check(!Sharpness.document(java.nio.ByteBuffer.wrap(soft),1200,1600),"blurred text not allowed");
         return new Motion.Pattern(gray,1200,1,1200,1600,0,0);
     }
     static void test(Instrumentation test)throws Exception{
@@ -97,6 +101,24 @@ final class CheckApi {
                 .body(ResponseBody.create(response,MediaType.get("application/json"))).build();
         }).build();
         var ctx=test.getTargetContext();
+        // Real JPEG from the FocoTest virtual camera showing a synthetic question sheet.
+        // Spans multiple Base64 blocks. Verify every byte, including header and EXIF.
+        try(var input=test.getContext().getAssets().open("focotest-camera.jpg")){
+            var bytes=new ByteArrayOutputStream();byte[] block=new byte[4096];int n;
+            while((n=input.read(block))>0)bytes.write(block,0,n);
+            byte[] raw=bytes.toByteArray();
+            var batch=new Album();batch.open(ctx.getCacheDir());
+            var original=Still.prepare(raw,90,0,true);
+            check(raw==original,"real JPEG passes without recompression");
+            check(batch.commit(batch.stage(original,90),first,-1),"staging");
+            Buffer sink=new Buffer();
+            OpenAi.body("",new ApiOptions(0,2,0,0),batch.snapshot(),"conv_test",java.util.Collections.emptyList(),"").writeTo(sink);
+            var parts=new JSONObject(sink.readUtf8()).getJSONArray("input").getJSONObject(0).getJSONArray("content");
+            byte[] upload=android.util.Base64.decode(parts.getJSONObject(0).getString("image_url").split(",",2)[1],0);
+            check(Arrays.equals(raw,upload),"camera JPEG and uploaded bytes differ");
+            check(parts.getJSONObject(1).getString("text").contains("90°"),"orientation");
+            var saved=batch.get(0);batch.clear();check(!saved.exists(),"temp cleanup");
+        }
         var activity=(MainActivity)test.startActivitySync(new Intent(ctx,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         var prefs=activity.getPreferences(0);
         prefs.edit().clear().commit();

@@ -24,6 +24,7 @@ public final class Session extends ViewModel {
     void setup(MainActivity a){
         if(prefs!=null)return;
         prefs=a.getPreferences(0);history=new History(a);
+        album.open(a.getNoBackupFilesDir());
         try{key=Vault.read(prefs);}catch(Exception e){
             prefs.edit().remove("credential").apply();
             android.widget.Toast.makeText(a,"Vuelve a introducir la clave de API.",android.widget.Toast.LENGTH_LONG).show();
@@ -73,7 +74,7 @@ public final class Session extends ViewModel {
         if(!retry&&same(topic,next)&&result.getValue()!=null)return;
         usedTopic=topic;submittedSources=sourceRevision;submitted=album.revision;
         options=next;usedPhotos=album.size();
-        List<byte[]> attachments=album.snapshot();
+        List<java.io.File> attachments=album.snapshot();
         String numbering=album.references();
         if(key.isEmpty()){
             result.setValue(new Result(null,"Introduce la clave de API en Configuración. Las fotos siguen en el teléfono y aún no se han enviado.",null,""));

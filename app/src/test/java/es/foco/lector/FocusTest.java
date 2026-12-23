@@ -5,6 +5,7 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class FocusTest {
+    @org.junit.Rule public org.junit.rules.TemporaryFolder temp=new org.junit.rules.TemporaryFolder();
     @Test public void requiresSuccessAndTwoSharpFrames(){
         FocusGate gate=new FocusGate();
         int[] request={0};
@@ -62,11 +63,11 @@ public class FocusTest {
         assertFalse(Sharpness.clear(b,640,1,640,480,0,0));
     }
     @Test public void partsRenumberAfterRemoval(){
-        Album a=new Album();
+        Album a=new Album();a.open(temp.getRoot());
         for(int i=0;i<3;i++){a.add(new byte[]{1},null);a.label(i,7);}
         assertTrue(a.references().contains("Foto 3 → pregunta 7 (parte 3 de 3)"));
         a.remove(0);
         assertTrue(a.references().contains("Foto 2 → pregunta 7 (parte 2 de 2)"));
-        a.label(0,6);assertEquals(1,a.part(1));assertEquals(1,a.parts(7));
+        a.label(0,6);assertEquals(1,a.part(1));assertEquals(1,a.parts(7));a.clear();
     }
 }

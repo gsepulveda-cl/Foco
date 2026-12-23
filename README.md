@@ -2,6 +2,8 @@
 
 Foco fotografía un cuestionario en un monitor y envía los JPEG directamente a la API de OpenAI. Funciona desde Android 8. No hace OCR local ni necesita un servidor en el PC.
 
+[Capturas de pantalla](Capturas/)
+
 ## Preparación
 
 1. Instala **Foco-1.6.apk** sobre la versión anterior y concede acceso a la cámara. Para que el visor gire, activa la rotación automática de Android.
